@@ -6724,7 +6724,7 @@
                 "Pending target fingerprint / first 8 / last 8: "+hash(pending)+" / "+pending.slice(0,8).join(",")+" / "+pending.slice(-8).join(","),
                 "",
                 "PRE-V136 BACKUP RECORD",
-                "Exists / purpose / completed / completedAt: "+[bk.exists,b.purpose||"not recorded",b.completed===undefined?"not recorded":b.completed,b.completedAt||"not recorded].join(" / "),
+                "Exists / purpose / completed / completedAt: "+[bk.exists,b.purpose||"not recorded",b.completed===undefined?"not recorded":b.completed,b.completedAt||"not recorded"].join(" / "),
                 "Confirmed moves / verified batches: "+[b.confirmedMoves===undefined?"not recorded":b.confirmedMoves,b.verifiedBatches===undefined?"not recorded":b.verifiedBatches].join(" / "),
                 "Backup target fingerprint: "+hash(backup),
                 "",
