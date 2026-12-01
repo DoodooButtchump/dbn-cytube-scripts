@@ -5512,10 +5512,9 @@
                 socketConnected:!!(window.socket&&window.socket.connected),
                 socketId:String(window.socket&&window.socket.id||"none"),
                 currentUid:String(currentUid()),queueCount:q.length,queueFingerprint:v157Fingerprint(q),
-                queueFirst:q.slice(0,12).join(","),queueLast:q.slice(-12).join(","),
-                queue:q
+                queueFirst:q.slice(0,12).join(","),queueLast:q.slice(-12).join(",")
             });
-            if(v157Journal.events.length>500)v157Journal.events.splice(0,v157Journal.events.length-500);
+            if(v157Journal.events.length>200)v157Journal.events.splice(0,v157Journal.events.length-200);
             v157Journal.updatedAt=new Date().toISOString();
             try{setStore(v157JournalKey,JSON.stringify(v157Journal));}catch(journalError){v127Record("journal-write-error",String(journalError&&journalError.message||journalError));}
         }
