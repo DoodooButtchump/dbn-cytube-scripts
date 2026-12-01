@@ -6734,8 +6734,8 @@
             "This report reads local journal data only; it sends no socket requests and changes no records.",
             "",
             "LATEST EVENTS (oldest to newest; max 100 shown)",
-            events.join("\\n")
-        ].join("\\n");
+            events.join("\n")
+        ].join("\n");
         window.prompt("DBN V157 EXECUTION JOURNAL — press Ctrl+A, then Ctrl+C:",report);
     }
 
