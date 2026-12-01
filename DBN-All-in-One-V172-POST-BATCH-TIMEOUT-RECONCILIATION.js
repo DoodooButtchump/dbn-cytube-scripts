@@ -5909,6 +5909,29 @@
                     done=true;cleanup();
                     if(err)reject(err);else resolve(value);
                 }
+                function reconcile(reason){
+                    if(done)return;
+                    if(timer)window.clearTimeout(timer);
+                    if(typeof sock.off==="function")sock.off("playlist",onPlaylist);
+                    else if(typeof sock.removeListener==="function")sock.removeListener("playlist",onPlaylist);
+                    v157Log("post-batch-reconciliation-started","batch "+batchNumber,
+                        String(reason||"socket generation changed")+"; no move retry",fullQueueOrder());
+                    fetchAuthoritativeAfterInterruption(previousOrder,expectedOrder,batchNumber,
+                        {from:"batch",after:"batch-end"}).then(function(result){
+                            if(result.state==="applied"){
+                                v157Log("post-batch-timeout-reconciled","batch "+batchNumber,
+                                    "freshAuthoritativePlaylistMatchesExpectedOrder=true; no move retry",result.order);
+                                finish(null,result.order);
+                            }else if(result.state==="not-applied"){
+                                finish(new Error("POST-BATCH RECONCILIATION: the fresh authoritative playlist matches the order before this batch. The batch was not applied. No move request was retried and no later batch will be sent."));
+                            }else{
+                                finish(new Error("POST-BATCH RECONCILIATION: the fresh authoritative playlist matches neither the order before nor after this batch. Result is indeterminate. No move request was retried and no later batch will be sent."));
+                            }
+                        }).catch(function(error){
+                            finish(new Error("POST-BATCH RECONCILIATION FAILED: "+String(error&&error.message||error)+
+                                " No move request was retried and no later batch will be sent."));
+                        });
+                }
                 function onPlaylist(payload){
                     var entries=Array.isArray(payload)?payload:
                         (payload&&Array.isArray(payload.playlist)?payload.playlist:
@@ -5924,7 +5947,7 @@
                         return;
                     }
                     if(!socketStableForRun()){
-                        finish(new Error("CyTube's socket or engine generation changed while retrieving the authoritative playlist after batch "+batchNumber+"."));
+                        reconcile("socket or engine generation changed while waiting for the post-batch playlist");
                         return;
                     }
                     if(!exactOrderMatches(serverOrder,expectedOrder)){
@@ -5945,40 +5968,20 @@
                         "; fingerprint="+v157Fingerprint(serverOrder),serverOrder);
                     finish(null,serverOrder);
                 }
-                if(!socketStableForRun()){
-                    finish(new Error("CyTube's socket generation changed before authoritative post-batch verification."));
-                    return;
-                }
-                if(typeof sock.on!=="function"||typeof sock.emit!=="function"){
-                    finish(new Error("CyTube's socket cannot perform authoritative post-batch verification."));
-                    return;
-                }
                 sock.on("playlist",onPlaylist);
                 timer=window.setTimeout(function(){
-                    // V172: a post-batch playlist timeout may occur after the move was
-                    // applied. Reconcile against a fresh socket generation before stopping.
-                    if(done)return;
-                    if(typeof sock.off==="function")sock.off("playlist",onPlaylist);
-                    else if(typeof sock.removeListener==="function")sock.removeListener("playlist",onPlaylist);
-                    fetchAuthoritativeAfterInterruption(previousOrder,expectedOrder,batchNumber,
-                        {from:"batch",after:"batch-end"}).then(function(result){
-                            if(result.state==="applied"){
-                                v157Log("post-batch-timeout-reconciled","batch "+batchNumber,
-                                    "freshAuthoritativePlaylistMatchesExpectedOrder=true; no move retry",result.order);
-                                finish(null,result.order);
-                            }else if(result.state==="not-applied"){
-                                finish(new Error("POST-BATCH RECONCILIATION: the fresh authoritative playlist matches the order before this batch. The batch was not applied. No move request was retried and no later batch will be sent."));
-                            }else{
-                                finish(new Error("POST-BATCH RECONCILIATION: the fresh authoritative playlist matches neither the order before nor after this batch. Result is indeterminate. No move request was retried and no later batch will be sent."));
-                            }
-                        }).catch(function(error){
-                            finish(new Error("POST-BATCH RECONCILIATION FAILED: "+String(error&&error.message||error)+
-                                " No move request was retried and no later batch will be sent."));
-                        });
+                    reconcile("timed out waiting for the original socket's post-batch playlist response");
                 },15000);
+                if(!socketStableForRun()){
+                    reconcile("socket or engine generation changed before post-batch verification began");
+                    return;
+                }
+                if(typeof sock.emit!=="function"){
+                    finish(new Error("CyTube's original socket cannot request the authoritative playlist. No later batch will be sent."));
+                    return;
+                }
                 try{sock.emit("requestPlaylist");}
-                catch(e){finish(new Error("Could not request the authoritative playlist after batch "+batchNumber+": "+
-                    String(e&&e.message||e)));}
+                catch(e){reconcile("the original socket failed to request the post-batch playlist: "+String(e&&e.message||e));}
             });
         }
         // V171: after an interrupted move, never resend it. Wait for a connected
